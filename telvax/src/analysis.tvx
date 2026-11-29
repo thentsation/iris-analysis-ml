@@ -1,0 +1,122 @@
+# src/analysis.py: the statistics of each measure (pandas' describe), the count of each species, the correlation of the
+# measures, and the charts: box plots of two measures by species, and the petals by species.
+from data import Flower, NUMERIC_COLUMNS, measures, column
+
+# A quantile with linear interpolation between the closest values, as pandas and NumPy by default.
+fn quantile(sorted: List[Float], q: Float) -> Float:
+    let n = std.math.to_int(sorted.len())
+    let pos = q * std.math.to_float(n - 1)
+    let lo = std.math.to_int(std.math.floor(pos))
+    let hi = std.math.min(lo + 1, n - 1)
+    let frac = pos - std.math.to_float(lo)
+    sorted.get(lo).unwrap() + (sorted.get(hi).unwrap() - sorted.get(lo).unwrap()) * frac
+
+fn mean(xs: List[Float]) -> Float:
+    std.iter.sum(xs) / std.math.to_float(xs.len())
+
+# The sample standard deviation (n - 1), as pandas.
+fn std_dev(xs: List[Float]) -> Float:
+    let m = mean(xs)
+    var s = 0.0
+    for x in xs:
+        s = s + (x - m) * (x - m)
+    std.math.sqrt(s / std.math.to_float(xs.len() - 1))
+
+# describe(): count, mean, std, min, 25%, 50%, 75% and max of each measure, one list per statistic.
+fn describe(t: Table[Flower]) -> List[(Text, List[Float])]:
+    let rows = measures(t)
+    var cols: List[List[Float]] = []
+    for j in range(4):
+        var c = column(rows, j)
+        c.sort()
+        cols.push(c)
+    let stat = (f: (List[Float]) -> Float) => cols |> std.iter.map(c => f(c))
+    [("count", stat(c => std.math.to_float(c.len()))), ("mean", stat(c => mean(c))), ("std", stat(c => std_dev(c))), ("min", stat(c => c.get(0).unwrap())), ("25%", stat(c => quantile(c, 0.25))), ("50%", stat(c => quantile(c, 0.5))), ("75%", stat(c => quantile(c, 0.75))), ("max", stat(c => c.get(std.math.to_int(c.len()) - 1).unwrap()))]
+
+# value_counts(): each species and its count, the most frequent first (ties in order of name).
+fn class_distribution(t: Table[Flower]) -> List[(Text, Int)]:
+    let counts: Map[Text, Int] = std.map.new()
+    for s in t.Species:
+        counts.insert(s, counts.get(s).unwrap_or(0) + 1)
+    var out: List[(Text, Int)] = []
+    for k, v in counts.entries():
+        out.push((k, v))
+    var sorted: List[(Text, Int)] = []
+    while not out.is_empty():
+        var best = 0
+        var i = 0
+        for p in out:
+            if p.1 > out.get(best).unwrap().1:
+                best = i
+            i = i + 1
+        sorted.push(out.get(best).unwrap())
+        var rest: List[(Text, Int)] = []
+        var k = 0
+        for p in out:
+            if k != best:
+                rest.push(p)
+            k = k + 1
+        out = rest
+    sorted
+
+# Pearson's correlation of each pair of measures.
+fn correlation_matrix(t: Table[Flower]) -> List[List[Float]]:
+    let rows = measures(t)
+    let cols = range(4) |> std.iter.map(j => column(rows, j))
+    var out: List[List[Float]] = []
+    for a in cols:
+        var line: List[Float] = []
+        for b in cols:
+            let (ma, mb) = (mean(a), mean(b))
+            var sab = 0.0
+            var saa = 0.0
+            var sbb = 0.0
+            var i = 0
+            for x in a:
+                let y = b.get(i).unwrap()
+                sab = sab + (x - ma) * (y - mb)
+                saa = saa + (x - ma) * (x - ma)
+                sbb = sbb + (y - mb) * (y - mb)
+                i = i + 1
+            line.push(sab / std.math.sqrt(saa * sbb))
+        out.push(line)
+    out
+
+fn by_species(t: Table[Flower], values: List[Float]) -> Map[Text, List[Float]]:
+    let groups: Map[Text, List[Float]] = std.map.new()
+    var i = 0
+    for s in t.Species:
+        var g = groups.get(s).unwrap_or([])
+        g.push(values.get(i).unwrap())
+        groups.insert(s, g)
+        i = i + 1
+    groups
+
+# The two box plots of the Python figure, one SVG each: sepal length and petal width by species.
+fn plot_boxplots(t: Table[Flower]) -> List[Text]:
+    let rows = measures(t)
+    [std.plot.axis_titles(std.plot.box(by_species(t, column(rows, 0)), "Distribution of SepalLengthCm by Species"), "Species", "SepalLengthCm"), std.plot.axis_titles(std.plot.box(by_species(t, column(rows, 3)), "Distribution of PetalWidthCm by Species"), "Species", "PetalWidthCm")]
+
+fn plot_petal_scatter(t: Table[Flower]) -> Text:
+    let rows = measures(t)
+    std.plot.axis_titles(std.plot.scatter(column(rows, 2), column(rows, 3), t.Species, "Relationship between Petal Length and Width by Species"), "PetalLengthCm", "PetalWidthCm")
+
+fn pad(text: Text, width: Int) -> Text:
+    var out = text
+    while std.math.to_int(out.len()) < width:
+        out = " " + out
+    out
+
+# A table of numbers with the names of the columns above and the names of the lines on the left, as pandas prints one.
+fn table_text(names: List[Text], lines: List[(Text, List[Float])]) -> Text:
+    var width = 0
+    for (label, _) in lines:
+        width = std.math.max(width, std.math.to_int(label.len()))
+    var out = pad("", width)
+    for n in names:
+        out = out + pad(n, 15)
+    for (label, values) in lines:
+        out = out + "\n" + label + pad("", width - std.math.to_int(label.len()))
+        for v in values:
+            out = out + pad(f"{v:.6f}", 15)
+    out

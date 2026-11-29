@@ -1,0 +1,10 @@
+from data import load_data, measures
+
+fn test_a_file_without_rows_is_an_error():
+    std.fs.create_dir("reports")
+    std.fs.write("reports/empty.csv", "SepalLengthCm,SepalWidthCm,PetalLengthCm,PetalWidthCm,Species\n")
+    assert_eq(load_data("reports/empty.csv"), Err("reports/empty.csv contains no rows"))
+
+fn test_measures_are_in_the_order_of_the_columns():
+    let t = load_data("../data/iris.csv").unwrap()
+    assert_eq(measures(t).get(0).unwrap().len(), 4)

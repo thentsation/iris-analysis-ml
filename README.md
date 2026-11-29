@@ -36,6 +36,26 @@ make docker-build
 make docker-run
 ```
 
+## Telvax version
+
+`telvax/` has this project written in [Telvax](https://github.com/telvax/telvax):
+* the statistics of `describe()` (the sample standard deviation and the quartiles by linear interpolation, as pandas),
+  the count of each species and the correlation of the measures;
+* the charts as SVG in `telvax/reports/`: the box plots of sepal length and petal width by species (`std.plot.box`) and
+  the petals by species (`std.plot.scatter`);
+* the scaling of every measure and the three models with scikit-learn's defaults, from the
+  [`learn`](https://github.com/telvax/learn) package: a random forest of 100 trees, SVC (RBF kernel) and KNN (k = 5),
+  each with its accuracy, classification report and confusion matrix.
+
+```sh
+cd telvax
+tvpm run main                       # prints the analysis and the evaluations, writes reports/*.svg
+```
+
+On the split of scikit-learn (`tests/reference.py` writes it), **SVC and KNN predict exactly as scikit-learn**, row for
+row; CI checks it with `tvpm run src/compare.tvx`. Each version's own split differs (the shuffle comes from another
+generator), and so does the forest (its bootstrap draws).
+
 ## Development
 
 ```bash

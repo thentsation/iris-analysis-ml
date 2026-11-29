@@ -1,0 +1,9 @@
+# src/preprocessing.py: the features scaled with StandardScaler fitted on every row, and the species as the target.
+from std.ml import Scaler
+from data import Flower, measures, column
+
+fn preprocess_data(t: Table[Flower]) -> (List[List[Float]], List[Text]):
+    let rows = measures(t)
+    let scalers = range(4) |> std.iter.map(j => Scaler.fit(column(rows, j)))
+    let scaled = rows |> std.iter.map(r => range(4) |> std.iter.map(j => scalers.get(j).unwrap().apply([r.get(j).unwrap()]).get(0).unwrap()))
+    (scaled, t.Species)

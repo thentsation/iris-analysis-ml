@@ -1,0 +1,19 @@
+# The predictions of SVC and KNN on the split of scikit-learn (tests/split.json, written by tests/reference.py), printed
+# as reference.py prints them: they must be the same, row for row.
+#   tvpm run compare > telvax.txt && diff telvax.txt sklearn.txt
+from data import load_data
+from preprocessing import preprocess_data
+from training import pick, predict
+
+type Split:
+    train: List[Int]
+    test: List[Int]
+
+fn main(data_path: Text = "../data/iris.csv", split: Text = "tests/split.json") -> Result[(), Text]:
+    let (x, y) = preprocess_data(load_data(data_path)?)
+    let s: Result[Split, Text] = std.json.parse(std.fs.read(split)?)
+    let sp = s?
+    for (label, name) in [("svm", "SVM"), ("knn", "KNN")]:
+        let p = predict(name, pick(x, sp.train), pick(y, sp.train), pick(x, sp.test))?
+        print(f"{label} {std.text.join(p, ",")}")
+    Ok(())

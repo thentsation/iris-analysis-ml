@@ -1,0 +1,23 @@
+# src/data_loader.py: the iris CSV, refused when it has no rows.
+
+type Flower:
+    SepalLengthCm: Float
+    SepalWidthCm: Float
+    PetalLengthCm: Float
+    PetalWidthCm: Float
+    Species: Text
+
+let NUMERIC_COLUMNS = ["SepalLengthCm", "SepalWidthCm", "PetalLengthCm", "PetalWidthCm"]
+
+fn load_data(path: Text) -> Result[Table[Flower], Text]:
+    let t: Table[Flower] = std.table.read_csv(path)
+    if t.len() == 0:
+        return Err(f"{path} contains no rows")
+    Ok(t)
+
+# The four measures of every flower, in the order of NUMERIC_COLUMNS.
+fn measures(t: Table[Flower]) -> List[List[Float]]:
+    t.to_rows() |> std.iter.map(f => [f.SepalLengthCm, f.SepalWidthCm, f.PetalLengthCm, f.PetalWidthCm])
+
+fn column(rows: List[List[Float]], j: Int) -> List[Float]:
+    rows |> std.iter.map(r => r.get(j).unwrap())

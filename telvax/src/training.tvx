@@ -1,0 +1,45 @@
+# src/training.py: Random Forest (random_state=42), SVC and KNN with scikit-learn's defaults, on a 70/30 split, each
+# with its accuracy, classification report and confusion matrix.
+from learn.tree import fit_forest_classifier, predict_classes
+from learn.kernel_svm import fit_kernel_svc, predict_kernel_svc, svc_options
+from learn.neighbors import fit_knn_classifier, predict_knn_classes
+
+let MODEL_NAMES = ["Random Forest", "SVM", "KNN"]
+
+type Evaluation:
+    name: Text
+    accuracy: Float
+    report: Text
+    labels: List[Text]
+    confusion_matrix: List[List[Int]]
+
+# train_test_split(test_size, random_state): the rows shuffled with the seed, the first ceil(n * test_size) for the test.
+fn split(n: Int, test_size: Float, seed: Int) -> (List[Int], List[Int]):
+    let g = std.random.Generator.new(seed)
+    let order = g.shuffle(std.iter.range(0, n))
+    let n_test = std.math.to_int(std.math.ceil(test_size * std.math.to_float(n)))
+    (order.skip(n_test), order.take(n_test))
+
+fn pick[T](xs: List[T], idx: List[Int]) -> List[T]:
+    idx |> std.iter.map(i => xs.get(i).unwrap())
+
+fn predict(name: Text, x_train: List[List[Float]], y_train: List[Text], x_test: List[List[Float]]) -> Result[List[Text], Text]:
+    if name == "Random Forest":
+        return Ok(predict_classes(fit_forest_classifier(x_train, y_train, 100, 42), x_test))
+    if name == "SVM":
+        return Ok(predict_kernel_svc(fit_kernel_svc(x_train, y_train, svc_options())?, x_test))
+    Ok(predict_knn_classes(fit_knn_classifier(x_train, y_train, 5)?, x_test))
+
+# The three models trained on the rows `train` and evaluated on the rows `test`.
+fn evaluate_on(x: List[List[Float]], y: List[Text], train: List[Int], test: List[Int]) -> Result[List[Evaluation], Text]:
+    let (xt, yt, xs, ys) = (pick(x, train), pick(y, train), pick(x, test), pick(y, test))
+    var out: List[Evaluation] = []
+    for name in MODEL_NAMES:
+        let p = predict(name, xt, yt, xs)?
+        let (labels, matrix) = std.ml.confusion_matrix(ys, p)
+        out.push(Evaluation(name: name, accuracy: std.ml.accuracy(ys, p), report: std.ml.classification_report(ys, p), labels: labels, confusion_matrix: matrix))
+    Ok(out)
+
+fn train_and_evaluate_models(x: List[List[Float]], y: List[Text], test_size: Float) -> Result[List[Evaluation], Text]:
+    let (train, test) = split(std.math.to_int(x.len()), test_size, 42)
+    evaluate_on(x, y, train, test)

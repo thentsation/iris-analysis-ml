@@ -1,0 +1,42 @@
+# src/main.py: the statistics, the distribution of the species, the correlations, and the evaluation of the three models.
+# The charts of src/analysis.py are written as SVG to `reports` (the Python returns them as figures).
+#   tvpm run main                     # ../data/iris.csv
+from data import load_data, NUMERIC_COLUMNS
+from analysis import describe, class_distribution, correlation_matrix, plot_boxplots, plot_petal_scatter, table_text
+from preprocessing import preprocess_data
+from training import train_and_evaluate_models
+
+fn matrix_text(m: List[List[Int]]) -> Text:
+    let lines = m |> std.iter.map(r => "[" + std.text.join(r |> std.iter.map(v => f"{v:>2}"), " ") + "]")
+    "[" + std.text.join(lines, "\n ") + "]"
+
+fn main(data_path: Text = "../data/iris.csv", reports: Text = "reports") -> Result[(), Text]:
+    let t = load_data(data_path)?
+    print("Descriptive Statistics:")
+    print(table_text(NUMERIC_COLUMNS, describe(t)))
+    print("\nClass Distribution:")
+    print("Species")
+    for (name, n) in class_distribution(t):
+        print(f"{name:<12}{n}")
+    print("\nCorrelation between Features:")
+    let corr = correlation_matrix(t)
+    var i = 0
+    var lines: List[(Text, List[Float])] = []
+    for name in NUMERIC_COLUMNS:
+        lines.push((name, corr.get(i).unwrap()))
+        i = i + 1
+    print(table_text(NUMERIC_COLUMNS, lines))
+    let (x, y) = preprocess_data(t)
+    for r in train_and_evaluate_models(x, y, 0.3)?:
+        print(f"\nModel Evaluation {r.name}:")
+        print(f"Accuracy: {r.accuracy:.4f}")
+        print(r.report)
+        print("Confusion Matrix:")
+        print(matrix_text(r.confusion_matrix))
+    if not reports.is_empty():
+        std.fs.create_dir(reports)?
+        let boxes = plot_boxplots(t)
+        std.fs.write(reports + "/boxplot_sepal_length.svg", boxes.get(0).unwrap())?
+        std.fs.write(reports + "/boxplot_petal_width.svg", boxes.get(1).unwrap())?
+        std.fs.write(reports + "/petal_scatter.svg", plot_petal_scatter(t))?
+    Ok(())

@@ -1,0 +1,26 @@
+from data import load_data
+from preprocessing import preprocess_data
+from training import train_and_evaluate_models, split
+
+fn test_train_and_evaluate_models_covers_all_models_with_good_accuracy():
+    let (x, y) = preprocess_data(load_data("../data/iris.csv").unwrap())
+    let results = train_and_evaluate_models(x, y, 0.3).unwrap()
+    assert_eq(results |> std.iter.map(r => r.name), ["Random Forest", "SVM", "KNN"])
+    for r in results:
+        assert(r.accuracy > 0.8)
+        assert(r.report.contains("precision"))
+        assert_eq(r.confusion_matrix.len(), 3)
+
+fn test_the_split_takes_the_test_share_rounded_up():
+    let (train, test) = split(150, 0.3, 42)
+    assert_eq((train.len(), test.len()), (105, 45))
+    assert_eq(split(150, 0.3, 42), (train, test))
+
+fn test_preprocessing_scales_every_measure():
+    let (x, y) = preprocess_data(load_data("../data/iris.csv").unwrap())
+    assert_eq(y.len(), 150)
+    for j in range(4):
+        var s = 0.0
+        for r in x:
+            s = s + r.get(j).unwrap()
+        assert(std.math.abs(s / 150.0) < 1.0e-9)

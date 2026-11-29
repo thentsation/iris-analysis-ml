@@ -1,0 +1,35 @@
+from data import Flower, load_data
+from analysis import describe, class_distribution, correlation_matrix, plot_boxplots, plot_petal_scatter
+
+fn sample() -> Table[Flower]:
+    std.fs.create_dir("reports")
+    std.fs.write("reports/sample.csv", "SepalLengthCm,SepalWidthCm,PetalLengthCm,PetalWidthCm,Species\n5.1,3.5,1.4,0.2,Setosa\n4.9,3.0,1.4,0.2,Setosa\n6.3,3.3,4.7,1.6,Versicolor\n6.5,2.8,4.6,1.5,Versicolor\n")
+    load_data("reports/sample.csv").unwrap()
+
+fn test_descriptive_analysis_returns_stats_and_distribution():
+    let stats = describe(sample())
+    assert_eq(stats |> std.iter.map(s => s.0), ["count", "mean", "std", "min", "25%", "50%", "75%", "max"])
+    # pandas: count 4, mean 5.7, the sample std, and the quartiles by linear interpolation.
+    assert_eq(stats.get(0).unwrap().1.get(0).unwrap(), 4.0)
+    assert(std.math.abs(stats.get(1).unwrap().1.get(0).unwrap() - 5.7) < 1.0e-12)
+    assert(std.math.abs(stats.get(2).unwrap().1.get(0).unwrap() - 0.816496580927726) < 1.0e-12)
+    assert(std.math.abs(stats.get(4).unwrap().1.get(0).unwrap() - 5.05) < 1.0e-12)
+    assert_eq(class_distribution(sample()), [("Setosa", 2), ("Versicolor", 2)])
+
+fn test_correlation_matrix_is_square_and_symmetric():
+    let corr = correlation_matrix(sample())
+    assert_eq(corr.len(), 4)
+    for i in range(4):
+        assert_eq(corr.get(i).unwrap().len(), 4)
+        assert(std.math.abs(corr.get(i).unwrap().get(i).unwrap() - 1.0) < 1.0e-12)
+        for j in range(4):
+            assert(std.math.abs(corr.get(i).unwrap().get(j).unwrap() - corr.get(j).unwrap().get(i).unwrap()) < 1.0e-12)
+
+fn test_plot_boxplots_returns_two_charts():
+    let charts = plot_boxplots(sample())
+    assert_eq(charts.len(), 2)
+    assert(charts.get(0).unwrap().contains("Distribution of SepalLengthCm by Species"))
+
+fn test_plot_petal_scatter_returns_a_chart_with_a_point_per_flower():
+    let svg = plot_petal_scatter(sample())
+    assert_eq(svg.split("<circle").len(), 5)

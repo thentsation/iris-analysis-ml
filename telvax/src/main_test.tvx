@@ -1,0 +1,6 @@
+from main import main
+
+fn test_main_runs_end_to_end_and_writes_the_charts():
+    assert_eq(main("../data/iris.csv", "reports/main"), Ok(()))
+    for f in ["boxplot_sepal_length.svg", "boxplot_petal_width.svg", "petal_scatter.svg"]:
+        assert(std.fs.exists("reports/main/" + f))
