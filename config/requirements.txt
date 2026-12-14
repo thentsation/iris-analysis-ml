@@ -2,4 +2,4 @@ pandas>=3.1.2,<3.2
 numpy>=2.4.6,<3.0
 matplotlib>=3.11.2,<3.12
 seaborn>=0.13.2,<0.14
-scikit-learn>=1.9.1,<1.10
+scikit-learn>=1.10.0,<1.11
